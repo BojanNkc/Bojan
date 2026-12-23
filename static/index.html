@@ -1,0 +1,35 @@
+<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bojan Studio</title>
+<style>
+:root{--bg:#15171c;--box:#20242c;--text:#f2f4f7;--hi:#ffd43b}
+body{margin:0 auto;max-width:720px;padding:20px;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,sans-serif}
+h1{font-size:2rem;border-bottom:6px solid var(--hi);display:inline-block}
+form,article{background:var(--box);border-radius:14px;padding:16px;margin:16px 0}
+input,select,button{box-sizing:border-box;width:100%;padding:12px;margin:6px 0;border-radius:8px;border:1px solid #444b57;background:var(--bg);color:var(--text);font:inherit}
+button{background:var(--hi);color:#15171c;font-weight:700;border:0;cursor:pointer}button:disabled{opacity:.5}
+video{width:100%;max-height:70vh}a{color:var(--hi)}progress{width:100%;accent-color:var(--hi)}
+</style>
+<h1>Bojan Studio</h1>
+<form id="f"><input name="url" type="url" placeholder="Link: YouTube, Twitch, Kick, Vimeo">
+<label>oder Video hochladen<input name="file" type="file" accept="video/*"></label>
+<label>Anzahl<select name="count"><option>1<option selected>3<option>5<option>10</select></label>
+<label>Länge in Sekunden<select name="length"><option>30<option selected>45<option>60<option>90</select></label>
+<label>Format<select name="fmt"><option>9:16<option>16:9<option>1:1</select></label>
+<label>Untertitel<select name="style"><option>viral<option>gaming<option>minimal</select></label>
+<label><input type="checkbox" required style="width:auto"> Ich darf dieses Video verwenden</label>
+<button>KI-Clips erstellen</button></form>
+<p id="s" role="status"></p><progress id="p" max="100" hidden></progress><div id="c"></div>
+<script>
+let id=localStorage.getItem("job");
+async function api(u,o){const r=await fetch(u,o),j=await r.json().catch(()=>({}));if(!r.ok)throw Error(typeof j.detail=="string"?j.detail:"Fehler "+r.status);return j}
+f.onsubmit=async e=>{e.preventDefault();const b=f.querySelector("button");b.disabled=true;s.textContent="Wird gesendet …";c.innerHTML="";
+try{id=(await api("/api/jobs",{method:"POST",body:new FormData(f)})).id;localStorage.setItem("job",id);poll()}catch(x){s.textContent=x.message}b.disabled=false};
+async function poll(){let j;try{j=await api("/api/jobs/"+id)}catch(x){s.textContent=x.message;if(!/Projekt/.test(x.message))setTimeout(poll,5000);return}
+s.textContent=j.error||j.status+(j.done?"":" – "+j.progress+" % dieses Schritts");p.hidden=j.done;p.value=j.progress;
+if(!j.done)return setTimeout(poll,3000);show(j.clips)}
+function show(list){c.innerHTML="";for(const k of list){const a=document.createElement("article"),u=`/clips/${id}/${k.name}.mp4`;
+a.innerHTML=`<video controls playsinline src="${u}?t=${Date.now()}"></video><a href="${u}" download>Herunterladen</a>
+<label>Start (Sek.)<input type="number" step="0.1" value="${k.start}"></label><label>Ende (Sek.)<input type="number" step="0.1" value="${k.end}"></label><button>Neu schneiden</button>`;
+a.querySelector("button").onclick=async()=>{const[x,y]=a.querySelectorAll("input"),d=new FormData;d.set("start",x.value);d.set("end",y.value);d.set("style",f.elements.style.value);
+try{await api(`/api/jobs/${id}/${k.name}`,{method:"POST",body:d});c.innerHTML="";poll()}catch(e){s.textContent=e.message}};c.append(a)}}
+if(id)poll();
+</script>
